@@ -1,4 +1,3 @@
-
 package com.novaai.app
 
 import android.os.Bundle
@@ -8,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 data class ChatMessage(
     val text: String,
@@ -25,9 +26,7 @@ data class ChatMessage(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            NovaAIApp()
-        }
+        setContent { NovaAIApp() }
     }
 }
 
@@ -35,59 +34,55 @@ class MainActivity : ComponentActivity() {
 fun NovaAIApp() {
     val messages = remember {
         mutableStateListOf(
-            ChatMessage("Halo! Saya NOVA AI. Ada yang bisa saya bantu?", false)
+            ChatMessage(
+                "Halo! Saya NOVA AI. Ada yang bisa saya bantu?",
+                false
+            )
         )
     }
 
     var input by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     val background = Color(0xFF080B14)
     val accent = Color(0xFF7C5CFF)
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = accent,
-            background = background,
-            surface = Color(0xFF151A29)
-        )
-    ) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(background)
                 .padding(16.dp)
         ) {
+            Text("NOVA AI", color = Color.White, fontSize = 27.sp)
             Text(
-                text = "NOVA AI",
-                color = Color.White,
-                fontSize = 27.sp
-            )
-
-            Text(
-                text = "YOUR INTELLIGENT ASSISTANT",
+                "YOUR INTELLIGENT ASSISTANT",
                 color = accent,
                 fontSize = 10.sp
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(messages) { message ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (message.isUser)
-                            Arrangement.End else Arrangement.Start
+                        horizontalArrangement =
+                            if (message.isUser) Arrangement.End
+                            else Arrangement.Start
                     ) {
                         Surface(
-                            color = if (message.isUser)
-                                accent else Color(0xFF1B2233),
+                            color = if (message.isUser) accent
+                            else Color(0xFF1B2233),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
-                                text = message.text,
+                                message.text,
                                 color = Color.White,
                                 modifier = Modifier.padding(14.dp)
                             )
@@ -96,37 +91,34 @@ fun NovaAIApp() {
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = {
-                        Text("Tulis pesan...")
-                    },
-                    shape = RoundedCornerShape(18.dp),
+                    placeholder = { Text("Tulis pesan...") },
                     singleLine = true
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(Modifier.width(8.dp))
 
-                Button(
-                    onClick = {
-                        if (input.isNotBlank()) {
-                            messages.add(ChatMessage(input, true))
-                            messages.add(
-                                ChatMessage(
-                                    "Pesan diterima! Koneksi AI akan ditambahkan pada tahap berikutnya.",
-                                    false
-                                )
+                Button(onClick = {
+                    if (input.isNotBlank()) {
+                        val question = input.trim()
+                        messages.add(ChatMessage(question, true))
+                        messages.add(
+                            ChatMessage(
+                                "Backend NOVA AI belum dihubungkan. Pesanmu sudah masuk ke riwayat chat.",
+                                false
                             )
-                            input = ""
+                        )
+                        input = ""
+
+                        scope.launch {
+                            listState.animateScrollToItem(messages.lastIndex)
                         }
-                    },
-                    contentPadding = PaddingValues(12.dp)
-                ) {
+                    }
+                }) {
                     Text("Kirim")
                 }
             }
