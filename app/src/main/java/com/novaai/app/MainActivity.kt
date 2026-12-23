@@ -1,6 +1,7 @@
 package com.novaai.app
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -17,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class ChatMessage(
     val text: String,
@@ -26,19 +29,47 @@ data class ChatMessage(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NovaAIApp() }
+        setContent {
+            NovaAIApp(this)
+        }
     }
 }
 
 @Composable
-fun NovaAIApp() {
+fun NovaAIApp(context: Context) {
+    val preferences = remember {
+        context.getSharedPreferences("nova_chat", Context.MODE_PRIVATE)
+    }
+
     val messages = remember {
-        mutableStateListOf(
-            ChatMessage(
-                "Halo! Saya NOVA AI. Ada yang bisa saya bantu?",
-                false
-            )
-        )
+        mutableStateListOf<ChatMessage>().apply {
+            val saved = preferences.getString("messages", null)
+            if (saved != null) {
+                try {
+                    val array = JSONArray(saved)
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+                        add(
+                            ChatMessage(
+                                item.getString("text"),
+                                item.getBoolean("isUser")
+                            )
+                        )
+                    }
+                } catch (_: Exception) {
+                    clear()
+                }
+            }
+
+            if (isEmpty()) {
+                add(
+                    ChatMessage(
+                        "Halo! Saya NOVA AI. Ada yang bisa saya bantu?",
+                        false
+                    )
+                )
+            }
+        }
     }
 
     var input by remember { mutableStateOf("") }
@@ -47,6 +78,19 @@ fun NovaAIApp() {
 
     val background = Color(0xFF080B14)
     val accent = Color(0xFF7C5CFF)
+
+    fun saveMessages() {
+        val array = JSONArray()
+        messages.forEach {
+            array.put(
+                JSONObject().apply {
+                    put("text", it.text)
+                    put("isUser", it.isUser)
+                }
+            )
+        }
+        preferences.edit().putString("messages", array.toString()).apply()
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = accent)) {
         Column(
@@ -104,15 +148,15 @@ fun NovaAIApp() {
 
                 Button(onClick = {
                     if (input.isNotBlank()) {
-                        val question = input.trim()
-                        messages.add(ChatMessage(question, true))
+                        messages.add(ChatMessage(input.trim(), true))
                         messages.add(
                             ChatMessage(
-                                "Backend NOVA AI belum dihubungkan. Pesanmu sudah masuk ke riwayat chat.",
+                                "Pesan tersimpan di riwayat NOVA AI.",
                                 false
                             )
                         )
                         input = ""
+                        saveMessages()
 
                         scope.launch {
                             listState.animateScrollToItem(messages.lastIndex)
